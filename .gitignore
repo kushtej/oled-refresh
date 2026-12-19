@@ -1,0 +1,21 @@
+# Build output
+/build/
+/oled-refresh
+
+# Debian packaging leftovers
+/debian/.debhelper/
+/debian/oled-refresh/
+/debian/files
+/debian/*.substvars
+/debian/*.debhelper
+/debian/*.debhelper.log
+/debian/debhelper-build-stamp
+/*.deb
+/*.ddeb
+/*.changes
+/*.buildinfo
+/*.build
+
+# Editor and local agent state
+/.claude/
+/.cursor/

@@ -1,0 +1,29 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=OLED Refresh
+Comment=Timed fullscreen color fields and OLED refresh timer
+Exec=oled-refresh
+Icon=oled-refresh
+Terminal=false
+Categories=Utility;
+StartupNotify=true
+StartupWMClass=io.oledrefresh.OledRefresh
+Keywords=OLED;refresh;timer;black;screen;RGB;
+Actions=Preset;Start;Open;Close;
+
+[Desktop Action Preset]
+Name=Start saved session
+Exec=oled-refresh --preset
+
+[Desktop Action Start]
+Name=Start
+Exec=oled-refresh --start
+
+[Desktop Action Open]
+Name=Open
+Exec=oled-refresh --open
+
+[Desktop Action Close]
+Name=Close
+Exec=oled-refresh --close
