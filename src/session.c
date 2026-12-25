@@ -8,6 +8,7 @@
 
 #include "oled-refresh.h"
 
+#include <gio/gio.h>
 #include <stdio.h>
 
 static const GdkRGBA colors[] = {
@@ -148,6 +149,115 @@ bounce_timer(int width, int height, double dt)
 	}
 }
 
+static GDBusConnection *
+session_bus(void)
+{
+	if (!app.app)
+		return NULL;
+	return g_application_get_dbus_connection(G_APPLICATION(app.app));
+}
+
+/*
+ * Ask the desktop screensaver to stay off for this session. GTK already
+ * inhibits idle through gnome-session; this is a second idle lock so a
+ * timed refresh still outlasts Ubuntu's blank and dim timers.
+ */
+static void
+inhibit_screensaver(void)
+{
+	GDBusConnection *bus;
+	GVariant *ret;
+	GError *error = NULL;
+
+	if (app.screensaver_held)
+		return;
+
+	bus = session_bus();
+	if (!bus)
+		return;
+
+	ret = g_dbus_connection_call_sync(
+		bus,
+		"org.freedesktop.ScreenSaver",
+		"/org/freedesktop/ScreenSaver",
+		"org.freedesktop.ScreenSaver",
+		"Inhibit",
+		g_variant_new("(ss)", "OLED Refresh",
+			      "OLED refresh session in progress"),
+		G_VARIANT_TYPE("(u)"),
+		G_DBUS_CALL_FLAGS_NONE,
+		-1,
+		NULL,
+		&error);
+	if (!ret) {
+		g_clear_error(&error);
+		return;
+	}
+
+	g_variant_get(ret, "(u)", &app.screensaver_cookie);
+	g_variant_unref(ret);
+	app.screensaver_held = TRUE;
+}
+
+static void
+uninhibit_screensaver(void)
+{
+	GDBusConnection *bus;
+	GError *error = NULL;
+
+	if (!app.screensaver_held)
+		return;
+
+	bus = session_bus();
+	if (bus) {
+		g_dbus_connection_call_sync(
+			bus,
+			"org.freedesktop.ScreenSaver",
+			"/org/freedesktop/ScreenSaver",
+			"org.freedesktop.ScreenSaver",
+			"UnInhibit",
+			g_variant_new("(u)", app.screensaver_cookie),
+			NULL,
+			G_DBUS_CALL_FLAGS_NONE,
+			-1,
+			NULL,
+			&error);
+		g_clear_error(&error);
+	}
+
+	app.screensaver_cookie = 0;
+	app.screensaver_held = FALSE;
+}
+
+/*
+ * Keep the screen on and the laptop awake only while a session is
+ * running. Ubuntu dim, blank, and suspend timers resume as soon as the
+ * session ends.
+ */
+static void
+keep_session_awake(GtkWindow *window)
+{
+	if (!app.app || app.inhibit_cookie)
+		return;
+
+	app.inhibit_cookie = gtk_application_inhibit(
+		app.app,
+		window,
+		GTK_APPLICATION_INHIBIT_IDLE | GTK_APPLICATION_INHIBIT_SUSPEND,
+		"OLED refresh session in progress");
+	inhibit_screensaver();
+}
+
+static void
+release_session_awake(void)
+{
+	if (app.inhibit_cookie) {
+		gtk_application_uninhibit(app.app, app.inhibit_cookie);
+		app.inhibit_cookie = 0;
+	}
+	uninhibit_screensaver();
+}
+
 void
 end_session(void)
 {
@@ -159,10 +269,7 @@ end_session(void)
 		g_source_remove(app.clock_source);
 		app.clock_source = 0;
 	}
-	if (app.inhibit_cookie) {
-		gtk_application_uninhibit(app.app, app.inhibit_cookie);
-		app.inhibit_cookie = 0;
-	}
+	release_session_awake();
 	if (app.session) {
 		gtk_widget_destroy(app.session);
 		app.session = NULL;
@@ -399,15 +506,10 @@ start_session(void)
 	g_signal_connect(window, "realize",
 			 G_CALLBACK(on_session_realize), NULL);
 
-	app.inhibit_cookie = gtk_application_inhibit(
-		app.app,
-		GTK_WINDOW(window),
-		GTK_APPLICATION_INHIBIT_IDLE | GTK_APPLICATION_INHIBIT_SUSPEND,
-		"OLED refresh session in progress");
-
 	gtk_widget_show_all(window);
 	gtk_window_present(GTK_WINDOW(window));
 	gtk_widget_grab_focus(window);
+	keep_session_awake(GTK_WINDOW(window));
 }
 
 void
@@ -427,19 +529,4 @@ void
 start_preset_session(void)
 {
 	start_saved_session();
-}
-
-/*
- * Keep the laptop awake while OLED Refresh is running. A session still
- * takes its own idle inhibit so the screen stays on during a refresh.
- */
-void
-hold_suspend(void)
-{
-	if (!app.app || app.app_inhibit_cookie)
-		return;
-
-	app.app_inhibit_cookie = gtk_application_inhibit(
-		app.app, NULL, GTK_APPLICATION_INHIBIT_SUSPEND,
-		"OLED Refresh is running");
 }

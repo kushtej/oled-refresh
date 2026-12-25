@@ -67,7 +67,8 @@ struct oled_app {
 	GtkWidget *session;
 	GtkWidget *canvas;
 	guint inhibit_cookie;
-	guint app_inhibit_cookie;
+	guint screensaver_cookie;
+	gboolean screensaver_held;
 	guint frame_source;
 	guint clock_source;
 
@@ -115,7 +116,6 @@ void start_session(void);
 void end_session(void);
 void start_saved_session(void);
 void start_preset_session(void);
-void hold_suspend(void);
 
 void apply_css(void);
 void build_launcher(GtkApplication *gtk_app);

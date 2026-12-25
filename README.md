@@ -13,7 +13,7 @@ Use it for quick panel checks, or for a 30 minute pure-black OLED refresh.
 - Optional dock icon with Start, Open, and Close
 - Optional **OLED** tile in GNOME Quick Settings
 - `oled-refresh --preset` starts the saved color and timer from a keyboard macro
-- The laptop stays awake while OLED Refresh is running
+- The screen stays on and the laptop stays awake while a session is running. After the session ends, Ubuntu dim, blank, and suspend timers apply again
 
 ## Supported systems
 

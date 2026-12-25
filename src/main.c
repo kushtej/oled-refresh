@@ -64,7 +64,6 @@ activate(GtkApplication *gtk_app, gpointer data)
 
 	app.ui_ready = TRUE;
 	apply_background_mode();
-	hold_suspend();
 
 	if (opt_close_now) {
 		opt_close_now = FALSE;
